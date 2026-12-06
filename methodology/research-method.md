@@ -20,6 +20,18 @@ Do not silently repair a conflicting age, timestamp, surname or event. Record it
 
 Publish the narrowest conclusion the evidence supports. A configured control is not necessarily an observed outcome. A compatible paternal lineage is not, on its own, the identity of a named ancestor. A generated reconstruction is not an archival image.
 
+## Recover the current state before extending a project
+
+For an ongoing investigation, identify the latest verified checkpoint, the governing question, the accepted decisions and the remaining uncertainties before proposing more work. Reuse valid results rather than silently restarting the investigation. A newer source supersedes an earlier claim only when it actually supports the change. Preserve the earlier record and explain consequential corrections.
+
+## Evaluate possibilities without premature conclusions
+
+Distinguish observations, reports, hypotheses, plausible opportunities, forecasts and confirmed outcomes. Apply the same evidentiary standard to favorable and unfavorable findings. Neither the absence of confirmation nor the attractiveness of an explanation establishes its truth or falsity. State material limits and keep the conclusion proportionate to the available evidence.
+
+## Verify AI-assisted work and review provenance
+
+Treat AI-generated analyses and summaries as research leads unless their supporting evidence is independently inspectable. Check claims against original sources when available, identify who or what produced a result, and distinguish a separate review from a repetition of the same analysis. A different agent label alone does not establish independent review. Keep authorization to investigate separate from authorization to disclose information or publish findings. Record missing access, incomplete tests and negative results explicitly.
+
 ## Leave a usable trail
 
 A finished case should carry the question, source register, competing explanations, reasoning, conclusion and next decisive check. Code should include instructions, input/output examples and tests appropriate to its actual scope.
