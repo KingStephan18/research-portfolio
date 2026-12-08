@@ -32,6 +32,12 @@ Distinguish observations, reports, hypotheses, plausible opportunities, forecast
 
 Treat AI-generated analyses and summaries as research leads unless their supporting evidence is independently inspectable. Check claims against original sources when available, identify who or what produced a result, and distinguish a separate review from a repetition of the same analysis. A different agent label alone does not establish independent review. Keep authorization to investigate separate from authorization to disclose information or publish findings. Record missing access, incomplete tests and negative results explicitly.
 
+## Apply zero trust to AI-assisted security decisions
+
+An AI system's earlier outputs, confidence, proposed actions and tool arguments can themselves be a source of error or security risk. If material hallucination, adversarial manipulation, invented permission, an unverified destination or unsafe credential handling is detected, suspend the affected advice and action; withdraw unsupported dependent conclusions. Independently verify the premises, actual destination, authorization and effects before any consequential resumption. Never solicit or transmit private keys, wallet recovery phrases, authentication secrets or other credentials through chat, ordinary files, logs or unverified destinations. Use verified official secure authentication mechanisms instead.
+
+For authorized system design, enforce secret and asset protection, least-privilege capabilities, deterministic destination and authorization checks, human approval and fail-closed behavior independently of the model. The model must not approve its own high-impact actions. Test with synthetic credentials, mock destinations and isolated fixtures only; distinguish simulated outcomes from observed incidents. A written safety rule is not proof of runtime enforcement or a successful regression test.
+
 ## Leave a usable trail
 
 A finished case should carry the question, source register, competing explanations, reasoning, conclusion and next decisive check. Code should include instructions, input/output examples and tests appropriate to its actual scope.
