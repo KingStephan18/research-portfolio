@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 SPEC = importlib.util.spec_from_file_location("workflow_review", HERE / "workflow_review.py")
@@ -62,6 +64,98 @@ class WorkflowReviewTests(unittest.TestCase):
 
     def test_commented_out_findings_are_ignored(self):
         self.assertEqual(flags("# on: pull_request_target\npermissions: {} # write-all\n# - uses: unsafe/action@v1"), set())
+
+    def test_quoted_keys_and_bom_preserve_line_numbers(self):
+        text = "\ufeff'permissions': {}\r\n\"on\": [push, workflow_run]\r\n- 'uses': 'demo/check@v1'\r\n"
+        found = mod.review_text("demo.yml", text)
+        self.assertEqual([(item["code"], item["line"]) for item in found], [
+            ("PRIVILEGED_TRIGGER_REVIEW", 2),
+            ("UNPINNED_ACTION", 3),
+        ])
+
+    def test_quoted_controls_and_reference(self):
+        text = (
+            '"permissions": "write-all" # review\n'
+            "'allow-unsafe-pr-checkout': 'true'\n"
+            "'ref': ${{ github.head_ref }}\n"
+        )
+        self.assertEqual(flags(text), {
+            "BROAD_WRITE_ALL", "UNSAFE_PR_CHECKOUT_OPT_IN",
+            "UNTRUSTED_CHECKOUT_REF_REVIEW", "UNTRUSTED_EXPRESSION_REVIEW",
+        })
+
+    def test_event_sequence_is_scoped_to_on(self):
+        self.assertIn("PRIVILEGED_TRIGGER_REVIEW", flags(
+            "on:\n  - push\n  # comment\n  - 'workflow_run'\npermissions: {}"
+        ))
+        self.assertEqual(flags("on:\n  - push\npermissions: {}\nlabels:\n  - workflow_run\n"), set())
+
+    def test_branch_label_is_not_an_event(self):
+        text = "on:\n  push:\n    branches:\n      - workflow_run\npermissions: {}\n"
+        self.assertEqual(flags(text), set())
+
+    def test_directory_junctions_are_refused_when_supported(self):
+        root = self.make_root("permissions: {}")
+        for linked in (root, root / ".github", root / ".github" / "workflows"):
+            with self.subTest(name=linked.name), patch.object(
+                Path, "is_junction", new=lambda path, target=linked: path == target, create=True
+            ):
+                report, status = mod.audit_root(root)
+                self.assertEqual((status, report["outcome"]), (2, "NOT_ASSESSED"))
+
+    def test_literal_body_is_not_workflow_structure(self):
+        for style in ("|", ">-", "|+"):
+            with self.subTest(style=style):
+                text = (
+                    f"steps:\n  - run: {style}\n"
+                    "      permissions: write-all\n"
+                    "      uses: example/check@v1\n"
+                    "      echo ${{ github.event.issue.title }}\n"
+                    "  - uses: demo/action@v1\n"
+                )
+                found = mod.review_text("demo.yml", text)
+                self.assertEqual([(item["code"], item["line"]) for item in found], [
+                    ("UNTRUSTED_EXPRESSION_REVIEW", 5),
+                    ("UNPINNED_ACTION", 6),
+                    ("NO_EXPLICIT_PERMISSIONS_FOUND", 0),
+                ])
+
+    def test_quoted_hash_preserves_expressions_but_ignores_yaml_comment(self):
+        expr = "${{ github.event.issue.title }}"
+        self.assertIn("UNTRUSTED_EXPRESSION_REVIEW", flags(f"run: echo 'a # b' {expr}"))
+        self.assertNotIn("UNTRUSTED_EXPRESSION_REVIEW", flags(f"run: echo ok # {expr}"))
+
+    def test_empty_workflow_cannot_be_assessed(self):
+        for text in ("", " \t\n# only comments\n", "\ufeff  # nothing\n"):
+            with self.subTest(text=text):
+                report, status = mod.audit_root(self.make_root(text))
+                self.assertEqual((status, report["outcome"], report["error"]),
+                                 (2, "NOT_ASSESSED", "EMPTY_WORKFLOW"))
+
+    def test_report_limit_never_returns_a_truncated_success(self):
+        root = self.make_root("permissions: {}\nuses: demo/ci@v1\n")
+        folder = root / ".github" / "workflows"
+        with patch.object(mod, "MAX_FINDINGS", 1):
+            self.assertEqual(mod.audit_root(root)[1], 1)
+            (folder / "next.yaml").write_text("permissions: write-all\n", encoding="utf-8")
+            report, status = mod.audit_root(root)
+        self.assertEqual((status, report["outcome"], report["error"]),
+                         (2, "NOT_ASSESSED", "TOO_MANY_FINDINGS"))
+        self.assertLessEqual(len(report["findings"]), 1)
+
+    def test_explanation_is_opt_in_and_does_not_repeat_input(self):
+        root = self.make_root("permissions: {}\nuses: example/PRIVATE_SENTINEL@v1\n")
+        report, _ = mod.audit_root(root)
+        self.assertNotIn("guidance", report)
+        run = subprocess.run(
+            [sys.executable, str(HERE / "workflow_review.py"), "--explain", str(root)],
+            capture_output=True, text=True, timeout=10,
+        )
+        self.assertEqual(run.returncode, 1, run.stderr)
+        self.assertNotIn("PRIVATE_SENTINEL", run.stdout + run.stderr)
+        explained = json.loads(run.stdout)
+        self.assertEqual(explained.pop("guidance"), {"UNPINNED_ACTION": mod.GUIDANCE["UNPINNED_ACTION"]})
+        self.assertEqual(explained, report)
 
     def make_root(self, text: str):
         temporary = tempfile.TemporaryDirectory()

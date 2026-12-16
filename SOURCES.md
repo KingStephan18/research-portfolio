@@ -1,5 +1,15 @@
 # Method and platform references
 
+## Maintenance references checked 12/16/2026
+
+- The [Agent Skills specification](https://agentskills.io/specification) and [Codex skills guide](https://developers.openai.com/codex/skills/) inform the skill's name, description, metadata and use boundaries. The [procedure](skills/evidence-led-research/SKILL.md) uses [synthetic ledger data](evidence-ledger/claims.json).
+- The [OWASP transaction authorization guidance](https://cheatsheetseries.owasp.org/cheatsheets/Transaction_Authorization_Cheat_Sheet.html) informs the changed-revision example. The example stops at a policy decision.
+- GitHub documents [secure use of Actions](https://docs.github.com/en/actions/reference/security/secure-use), [workflow syntax](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax) and [private vulnerability reporting](https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing-information-about-vulnerabilities/privately-reporting-a-security-vulnerability). The [verification run](https://github.com/KingStephan18/research-portfolio/actions/runs/48105241710) and [Pages run](https://github.com/KingStephan18/research-portfolio/actions/runs/48105238748) concern the [12/08 source](https://github.com/KingStephan18/research-portfolio/commit/436314bc1504119dbc56cf0f7d9bd62332563d48).
+- W3C explains [reflow](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html) and [visible focus when content overlaps](https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum.html). See [actual checks and gaps](ACCESSIBILITY.md).
+- Python documents [junction detection in pathlib](https://docs.python.org/3/library/pathlib.html#pathlib.Path.is_junction). Microsoft documents [native output redirection in PowerShell](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_redirection#redirecting-output-from-native-commands), relevant when saving a manifest draft.
+
+## Edition 4.2 references
+
 Checked for this edition on 09/26/2026. These are external reference points, not clients, endorsements or evidence that a work sample was independently validated.
 
 1. Board for Certification of Genealogists — Ethics and Standards; the published Genealogical Proof Standard framework. https://www.bcgcertification.org/ethics-standards
@@ -38,9 +48,9 @@ The local candidate `.github/workflows/verify.yml` uses full pinned commits chec
 - `actions/checkout` v7.0.1 → `3d3c42e5aac5ba805825da76410c181273ba90b1`: https://api.github.com/repos/actions/checkout/git/ref/tags/v7.0.1
 - `actions/setup-python` v7.1.0 → `6d4fd22b20465ccc0f7354476588e8df7c9ca0e0`: https://api.github.com/repos/actions/setup-python/git/ref/tags/v7.1.0
 
-Pins constrain action revisions, not the trustworthiness of the publisher, runner or source repository. No CI run has yet been observed for this candidate.
+Pins constrain action revisions. Publisher, runner and source trust require separate review. No CI run had been observed at the 11/14/2026 checkpoint.
 
-## Licensing source references ? 11/14/2026
+## Licensing source references — 11/14/2026
 
 - SPDX MIT standard text: https://spdx.org/licenses/MIT
 - GitHub's license guidance: https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository

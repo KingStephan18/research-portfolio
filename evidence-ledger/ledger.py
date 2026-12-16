@@ -34,7 +34,7 @@ def _list(value: Any, field: str) -> list:
     return value
 
 
-def review_dataset(data: dict[str, Any]) -> dict[str, Any]:
+def review_dataset(data: dict[str, Any], *, explain: bool = False) -> dict[str, Any]:
     """Return deterministic metadata checks; never return a truth judgment.
 
     Raises ValueError on unsupported or ambiguous input. This teaching example
@@ -74,6 +74,7 @@ def review_dataset(data: dict[str, Any]) -> dict[str, Any]:
         support_origins: list[str] = []
         contradict_origins: set[str] = set()
         flags: set[str] = set()
+        trace: dict[str, list[str]] = {key: [] for key in ('supports', 'contradicts', 'context', 'reconstructions')}
         evidence = _list(claim.get('evidence'), 'claim.evidence')
         for item in evidence:
             if not isinstance(item, dict):
@@ -88,6 +89,9 @@ def review_dataset(data: dict[str, Any]) -> dict[str, Any]:
                 raise ValueError('a source may occur only once per claim; split ambiguous claims')
             seen_sources.add(sid)
             source = sources[sid]
+            if explain:
+                bucket = 'reconstructions' if source['kind'] == 'reconstruction' else relation
+                trace[bucket].append(sid)
             if source['kind'] == 'reconstruction':
                 flags.add('RECONSTRUCTION')
                 continue
@@ -108,7 +112,7 @@ def review_dataset(data: dict[str, Any]) -> dict[str, Any]:
             state = 'TRACEABLE'
         else:
             state = 'UNSOURCED'
-        reports.append({
+        report: dict[str, Any] = {
             'id': cid,
             'text': text,
             'review_state': state,
@@ -117,14 +121,24 @@ def review_dataset(data: dict[str, Any]) -> dict[str, Any]:
             'source_references': len(seen_sources),
             'flags': sorted(flags),
             'truth_verdict': None,
-        })
-    return {
+        }
+        if explain:
+            report['evidence_trace'] = trace
+        reports.append(report)
+    result: dict[str, Any] = {
         'schema_version': 1,
         'synthetic': True,
         'scope': 'Reference and declared-relation checks only; not factual verification.',
         'claim_count': len(reports),
         'claims': reports,
     }
+    if explain:
+        # Index each origin once, even when many claims cite the same source.
+        result['source_index'] = {
+            sid: {'origin_group': source['origin_group'], 'kind': source['kind']}
+            for sid, source in sources.items()
+        }
+    return result
 
 
 def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -169,6 +183,8 @@ def load_strict_json(text: str) -> dict[str, Any]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('input', type=Path, help='Synthetic JSON dataset')
+    parser.add_argument('--explain', action='store_true',
+                        help='Include source IDs by role and a source-to-origin index')
     args = parser.parse_args(argv)
     try:
         # Bound the actual read, not just a potentially stale file-size check.
@@ -177,7 +193,7 @@ def main(argv: list[str] | None = None) -> int:
         if len(raw) > 2_000_000:
             raise ValueError('input exceeds the 2 MB demonstration limit')
         data = load_strict_json(raw.decode('utf-8'))
-        result = review_dataset(data)
+        result = review_dataset(data, explain=args.explain)
     except (OSError, UnicodeError, ValueError, RecursionError) as exc:
         # Do not echo input content or absolute filesystem paths.
         if isinstance(exc, OSError):

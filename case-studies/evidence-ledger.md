@@ -16,7 +16,9 @@ The supplied packet contains seven invented sources and five claims. The first e
 
 ### What ran
 
-This revision ran 45 unit and command-line tests under Python 3.13.5, including 14 new regression tests. The tested behaviors include shared origin, independent origins, conflicting relations, context-only evidence, reconstruction, invalid schemas, duplicate records, unknown references, malformed JSON and missing input files. The bundled [results.json](../evidence-ledger/results.json) was generated from the supplied dataset.
+The 09/26/2026 revision ran 45 unit and command-line tests under Python 3.13.5, including 14 regression tests. The tested behaviors include shared origin, independent origins, conflicting relations, context-only evidence, reconstruction, invalid schemas, duplicate records, unknown references, malformed JSON and missing input files. The bundled [results.json](../evidence-ledger/results.json) was generated from the supplied dataset.
+
+Use [the explanation mode](../evidence-ledger/README.md#trace-a-claim) to trace the two references in C01 back to the same job event. Compare this with C02, where the configuration record and a later access event lead to a conflict. The default report remains reproducible. [Current validation](../VALIDATION.md)
 
 ### What the result means
 

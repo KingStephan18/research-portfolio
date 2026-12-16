@@ -6,7 +6,7 @@ synthetic-fixture, CI-configuration and directly supporting documentation files
 enumerated below. The presence of a root `LICENSE` or GitHub's MIT badge does
 **not** mean the entire portfolio has been licensed.
 
-## MIT-licensed files ? exact list as of 11/14/2026
+## MIT-licensed files — exact list approved on 11/14/2026
 
 - `.gitattributes`
 - `.github/workflows/verify.yml`
@@ -39,7 +39,7 @@ path because standard JSON does not support comments. **New files are not
 automatically MIT-licensed merely because they share a directory**. License
 new additions only with a separate explicit notice.
 
-## Excluded material ? no MIT grant
+## Excluded material — no MIT grant
 
 **Every file not listed above is outside this MIT grant**, including:
 
@@ -50,7 +50,9 @@ new additions only with a separate explicit notice.
   edition 4.2 download bundles as compiled/presented works.
 - `security-research/**`, including dated audits and research notes, and
   `methodology/research-method.md`.
+- `skills/**`, including the evidence-led research procedure.
 - The mixed-purpose root documents `README.md`, `CONTRIBUTIONS.md`,
+  `CONTRIBUTING.md`, `SECURITY.md`, `ACCESSIBILITY.md`,
   `RELEASE_NOTES.md`, `SOURCES.md`, `VALIDATION.md`, `SHA256SUMS.txt`,
   this `LICENSING.md` and all other unlisted infrastructure.
 - The **separate** `KingStephan18/KingStephan18` profile repository.
