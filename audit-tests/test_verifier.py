@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Verifier regressions use synthetic folders and stub only subprocess suites."""
 from __future__ import annotations
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 import hashlib
 import importlib.util
 import io
@@ -42,6 +42,78 @@ class ManifestTests(unittest.TestCase):
     def test_valid_complete_manifest_passes(self):
         self.assertEqual(self.invoke()[0], 0)
 
+    def test_bad_inventory_stops_before_subprocesses(self):
+        (self.root / "sample.txt").write_text("changed", encoding="utf-8")
+        with patch.object(mod, "ROOT", self.root), patch.object(mod, "run") as run:
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(mod.main([]), 1)
+        run.assert_not_called()
+
+    def test_manifest_only_launches_no_tests(self):
+        with patch.object(mod, "ROOT", self.root), patch.object(mod, "run") as run:
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(mod.main(["--manifest-only"]), 0)
+        run.assert_not_called()
+
+    def test_modified_artifact_during_suite_fails_final_recheck(self):
+        def mutate(command):
+            (self.root / "sample.txt").write_text("different", encoding="utf-8")
+            return subprocess.CompletedProcess(command, 0, stdout="{}", stderr="")
+
+        with patch.object(mod, "ROOT", self.root), patch.object(mod, "run", side_effect=mutate):
+            stream = io.StringIO()
+            with redirect_stdout(stream):
+                self.assertEqual(mod.main(), 1)
+        self.assertIn("hash mismatch: sample.txt", stream.getvalue())
+
+    def test_ignored_environment_directory_is_outside_draft_and_check(self):
+        local = self.root / ".env.d"
+        local.mkdir()
+        (local / "local-only.txt").write_text("fixture", encoding="utf-8")
+        self.assertFalse(mod._safe_name(".env.d/local-only.txt"))
+        output = io.BytesIO()
+        with patch.object(mod.sys, "stdout", buffer=output):
+            self.assertEqual(mod.print_manifest(self.root), 0)
+        self.assertNotIn(b"local-only.txt", output.getvalue())
+        self.assertEqual(mod.check_manifest(self.root), (len(self.lines), []))
+
+    def test_git_pointer_file_is_not_a_release_artifact(self):
+        (self.root / ".git").write_text("gitdir: local-placeholder", encoding="utf-8")
+        self.assertEqual(mod.check_manifest(self.root), (len(self.lines), []))
+
+    def test_draft_round_trip_includes_unicode_and_ignores_local_files(self):
+        before = self.manifest.read_bytes()
+        (self.root / "źródło.md").write_text("synthetic", encoding="utf-8")
+        (self.root / ".env.local").write_text("private fixture", encoding="utf-8")
+        output = io.BytesIO()
+        with patch.object(mod, "ROOT", self.root), patch.object(mod.sys, "stdout", buffer=output):
+            self.assertEqual(mod.main(["--print-manifest"]), 0)
+        draft = output.getvalue()
+        self.assertEqual(self.manifest.read_bytes(), before)
+        self.assertNotIn(b".env.local", draft)
+        self.assertNotIn(b"\r", draft)
+        names = [line.split("  ", 1)[1] for line in draft.decode("utf-8").splitlines()]
+        self.assertEqual(names, sorted(names))
+        self.assertIn("źródło.md", names)
+        self.manifest.write_bytes(draft)
+        self.assertEqual(mod.check_manifest(self.root), (len(self.lines) + 1, []))
+
+    def test_invalid_names_cannot_enter_draft(self):
+        for name in (".", "..", "a/../b", "/x", "c:/x", ".git", "a\\b", "a\nb", "a\u2028b"):
+            with self.subTest(name=name):
+                self.assertFalse(mod._safe_name(name))
+
+    def test_linked_directory_is_rejected_by_both_modes(self):
+        try:
+            (self.root / "alias").symlink_to(self.root / "evidence-ledger", target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("directory symlink creation unavailable")
+        self.assertTrue(mod.check_manifest(self.root)[1])
+        output = io.BytesIO()
+        with patch.object(mod.sys, "stdout", buffer=output), redirect_stderr(io.StringIO()):
+            self.assertEqual(mod.print_manifest(self.root), 1)
+        self.assertEqual(output.getvalue(), b"")
+
     def test_empty_manifest_does_not_pass(self):
         self.manifest.write_text('', encoding='utf-8')
         self.assertEqual(self.invoke()[0], 1)
@@ -64,7 +136,9 @@ class ManifestTests(unittest.TestCase):
 
     def test_missing_manifest_fails(self):
         self.manifest.unlink()
-        self.assertEqual(self.invoke()[0], 1)
+        status, text = self.invoke()
+        self.assertEqual(status, 1)
+        self.assertIn("OVERALL: FAIL", text)
 
     def test_manifest_symlink_is_rejected(self):
         copy = self.root / 'other-manifest.txt'

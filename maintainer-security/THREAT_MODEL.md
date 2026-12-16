@@ -20,6 +20,17 @@ OpenSSF's 06/11/2025 technical guide documents the `tj-actions/changed-files` an
 | Tampered release artifact / malicious dependency | Review transitive dependencies, reproducibility, provenance/signatures, SBOM, response plans | Existing SHA-256 listing is a local integrity aid **not** an authenticated signature or complete dependency audit. |
 | Ransomware, phishing, DDoS, cyberespionage | MFA/passkeys, recovery backups, segmentation, monitored access, coordinated response | Outside these demonstrators; no coverage or protective guarantee is claimed. |
 
+## How to interpret a local review
+
+An operator selects a stable source tree. The tool reads files and returns metadata. It has no reason to receive a token, run code from the target or write to the checkout. Keep filenames private when they disclose internal details. Treat even a clean report as a prompt to inspect what syntax alone cannot establish.
+
+- A `permissions` key in one job says little about another job. Compare workflow defaults, overrides and the repository settings for each event.
+- A commit ID or image digest identifies a revision. Verify its upstream origin, inspect changes and review how the workflow handles untrusted artifacts.
+- A string resembling a workflow key inside a shell block has different meaning from an actual key. Inspect expressions separately because the runner can substitute event data before the shell runs.
+- A failed assessment leaves the remaining inputs unknown. Resolve the cause and repeat the check on the same recorded revision before comparing counts.
+
+See GitHub's [secure use reference](https://docs.github.com/en/actions/reference/security/secure-use) and [workflow syntax](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax). For a finding that needs confidential handling, follow the [security policy](../SECURITY.md).
+
 ## Readiness and incident discipline
 
 1. Identify trusted maintainers, release automation, repositories, dependencies, runners and privileged accounts. Maintain recovery access and least privilege.
@@ -29,4 +40,4 @@ OpenSSF's 06/11/2025 technical guide documents the `tj-actions/changed-files` an
 
 ## Boundaries and next decisions
 
-`research-portfolio` is a mixed research and screen-work showcase, not currently a broadly adopted cybersecurity product. The new offline checker is an **additional prototype**, not a replacement for OpenSSF Scorecard or CodeQL. Do not inflate stars, adoption, certifications, impact, CVE coverage or security assurance in grant applications. No existing private operational, genealogical or medical systems are included. No automatic deployment, scheduled monitoring, repository permission change, new public repository or blanket content-license grant is authorized by this note.
+The checker is an offline review aid. The [synthetic regression suite](test_workflow_review.py) measures selected behaviors on authored inputs. It cannot establish adoption, coverage of real incidents or protection against a particular vulnerability. For a useful contribution, supply a small synthetic example, record the expected and observed signal, and explain what a human reviewer should check next.

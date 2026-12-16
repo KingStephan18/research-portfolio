@@ -120,6 +120,57 @@ class LedgerTests(unittest.TestCase):
         with self.assertRaises(ValueError): self.review(d)
     def test_invalid_root_rejected(self):
         with self.assertRaises(ValueError): module().review_dataset([])
+    def test_explanation_connects_sources_without_changing_review(self):
+        data = json.loads((HERE / "claims.json").read_text(encoding="utf-8"))
+        before = copy.deepcopy(data)
+        checker = module()
+        result = checker.review_dataset(data, explain=True)
+        self.assertEqual(data, before)
+        sources = result.pop("source_index")
+        self.assertEqual(sources["S01"]["origin_group"], sources["S02"]["origin_group"])
+        self.assertEqual(set(sources["S01"]), {"kind", "origin_group"})
+        claims = result["claims"]
+        traces = [claim.pop("evidence_trace") for claim in claims]
+        self.assertEqual(traces[0]["supports"], ["S01", "S02"])
+        self.assertEqual(traces[1]["contradicts"], ["S04"])
+        self.assertEqual(traces[2]["reconstructions"], ["S05"])
+        self.assertEqual(traces[2]["supports"], [])
+        self.assertFalse(any(traces[3].values()))
+        self.assertEqual(traces[4]["supports"], ["S06", "S07"])
+        self.assertEqual(result, checker.review_dataset(data))
+
+    def test_trace_distinguishes_context_from_excluded_reconstruction(self):
+        data = fixture()
+        data["claims"][0]["evidence"] = [
+            {"source_id": "S3", "relation": "context"},
+            {"source_id": "S4", "relation": "contradicts"},
+        ]
+        report = module().review_dataset(data, explain=True)["claims"][0]
+        self.assertEqual(report["evidence_trace"], {
+            "context": ["S3"], "reconstructions": ["S4"], "supports": [], "contradicts": [],
+        })
+        self.assertEqual(report["contradicting_origin_groups"], 0)
+        self.assertIsNone(report["truth_verdict"])
+
+    def test_cli_trace_excludes_excerpts_and_unused_metadata(self):
+        data = fixture()
+        data["sources"][0]["excerpt"] = "PRIVATE_EXCERPT"
+        data["claims"][0]["evidence"][0]["note"] = "PRIVATE_NOTE"
+        with tempfile.TemporaryDirectory() as tmp:
+            packet = Path(tmp) / "claims.json"
+            packet.write_text(json.dumps(data), encoding="utf-8")
+            run = subprocess.run([sys.executable, str(HERE / "ledger.py"), "--explain", str(packet)],
+                                 capture_output=True, text=True, timeout=5)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertNotIn("PRIVATE_", run.stdout + run.stderr)
+        self.assertEqual(json.loads(run.stdout), module().review_dataset(data, explain=True))
+
+    def test_explanation_preserves_synthetic_only_boundary(self):
+        data = fixture()
+        data["synthetic"] = False
+        with self.assertRaises(ValueError):
+            module().review_dataset(data, explain=True)
+
     def test_cli_valid_json(self):
         module()
         with tempfile.TemporaryDirectory() as t:

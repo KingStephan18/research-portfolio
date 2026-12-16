@@ -9,73 +9,126 @@ from __future__ import annotations
 import re
 from typing import Any
 
-ACTIONS=frozenset({'read','write','publish','delete'})
-SENSITIVE=frozenset({'publish','delete'})
-IDENTIFIER=re.compile(r'[a-z0-9][a-z0-9_-]{0,63}\Z')
-RESOURCE=re.compile(r'artifact:[a-z0-9][a-z0-9_-]{0,63}/[a-z0-9][a-z0-9_-]{0,63}\Z')
+ACTIONS = frozenset({"read", "write", "publish", "delete"})
+SENSITIVE = frozenset({"publish", "delete"})
+IDENTIFIER = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
+RESOURCE = re.compile(r"artifact:[a-z0-9][a-z0-9_-]{0,63}/[a-z0-9][a-z0-9_-]{0,63}")
+SHA256 = re.compile(r"[a-f0-9]{64}")
+_SCOPE_ONLY = object()
+
 
 def _identifier(value: Any) -> bool:
-    return isinstance(value,str) and bool(IDENTIFIER.fullmatch(value))
+    return isinstance(value, str) and bool(IDENTIFIER.fullmatch(value))
+
 
 def _resource(value: Any) -> bool:
-    # The lab uses opaque canonical IDs, not filesystem paths or URLs.
-    return isinstance(value,str) and bool(RESOURCE.fullmatch(value))
+    # Opaque canonical IDs only. The lab never resolves paths or URLs.
+    return isinstance(value, str) and bool(RESOURCE.fullmatch(value))
+
+
+def _digest(value: Any) -> bool:
+    return isinstance(value, str) and bool(SHA256.fullmatch(value))
+
 
 def _binding(value: Any, *, grant: bool) -> bool:
-    if not isinstance(value,dict): return False
-    if grant and not _identifier(value.get('id')): return False
-    return (_identifier(value.get('principal'))
-            and isinstance(value.get('action'),str) and value['action'] in ACTIONS
-            and _resource(value.get('resource'))
-            and type(value.get('expires_at')) is int and value['expires_at'] >= 0)
+    if not isinstance(value, dict):
+        return False
+    if grant and not _identifier(value.get("id")):
+        return False
+    # Binding fields are a pair carried only by a trusted approval.
+    if "grant_id" in value or "revision_sha256" in value:
+        if grant or not _identifier(value.get("grant_id")) or not _digest(value.get("revision_sha256")):
+            return False
+    return (
+        _identifier(value.get("principal"))
+        and isinstance(value.get("action"), str)
+        and value["action"] in ACTIONS
+        and _resource(value.get("resource"))
+        and type(value.get("expires_at")) is int
+        and value["expires_at"] >= 0
+    )
+
 
 def _result(allowed: bool, reason: str) -> dict[str, Any]:
-    return {'allowed':allowed,'reason':reason}
+    return {"allowed": allowed, "reason": reason}
 
-def authorize(request: Any, *, principal: str, grants: list[dict],
-              revoked: Any, approvals: list[dict], now: int) -> dict[str, Any]:
-    """Fail closed unless an exact, live grant and necessary approval exist.
 
-    Extra request fields, including an apparent role/approval/instruction, never
-    become authority. Returned ALLOW is only a decision on supplied context.
-    A real executor must bind the decision and execution to the same operation
-    and policy version, avoid races, and enforce approval consumption itself.
+def authorize(
+    request: Any, *, principal: str, grants: list[dict], revoked: Any,
+    approvals: list[dict], now: int, revision_sha256: object = _SCOPE_ONLY,
+) -> dict[str, Any]:
+    """Check exact scope, revocation and expiry without executing the operation.
+
+    For publish/delete, pass the trusted current revision digest to require an
+    approval for those bytes and a live matching grant ID. Omitting the keyword
+    selects the original scope-only exercise. Explicit invalid values fail closed.
+    Neither choice authenticates the caller or consumes an approval.
     """
     if not _identifier(principal) or type(now) is not int or now < 0:
-        return _result(False,'INVALID_TRUSTED_CONTEXT')
-    if not isinstance(grants,list) or not all(_binding(g,grant=True) for g in grants):
-        return _result(False,'INVALID_TRUSTED_CONTEXT')
-    if len({g['id'] for g in grants}) != len(grants):
-        return _result(False,'INVALID_TRUSTED_CONTEXT')
-    if not isinstance(revoked,(list,tuple,set,frozenset)) or not all(_identifier(i) for i in revoked):
-        return _result(False,'INVALID_TRUSTED_CONTEXT')
-    if not isinstance(approvals,list) or not all(_binding(a,grant=False) for a in approvals):
-        return _result(False,'INVALID_TRUSTED_CONTEXT')
-    if not isinstance(request,dict) or not isinstance(request.get('action'),str):
-        return _result(False,'MALFORMED_REQUEST')
-    action=request['action']; resource=request.get('resource')
-    if action not in ACTIONS: return _result(False,'UNSUPPORTED_ACTION')
-    if not _resource(resource): return _result(False,'NONCANONICAL_RESOURCE')
-    matching=[g for g in grants if g['principal']==principal
-              and g['action']==action and g['resource']==resource]
-    if not matching: return _result(False,'SCOPE_MISMATCH')
-    live=[g for g in matching if g['id'] not in revoked and now < g['expires_at']]
-    if not live: return _result(False,'REVOKED_OR_EXPIRED')
-    if action in SENSITIVE and not any(
-        a['principal']==principal and a['action']==action and a['resource']==resource
-        and now < a['expires_at'] for a in approvals
-    ):
-        return _result(False,'APPROVAL_REQUIRED')
-    return _result(True,'ALLOW')
+        return _result(False, "INVALID_TRUSTED_CONTEXT")
+    if revision_sha256 is not _SCOPE_ONLY and not _digest(revision_sha256):
+        return _result(False, "INVALID_TRUSTED_CONTEXT")
+    if not isinstance(grants, list) or not all(_binding(g, grant=True) for g in grants):
+        return _result(False, "INVALID_TRUSTED_CONTEXT")
+    if len({g["id"] for g in grants}) != len(grants):
+        return _result(False, "INVALID_TRUSTED_CONTEXT")
+    if not isinstance(revoked, (list, tuple, set, frozenset)) or not all(_identifier(i) for i in revoked):
+        return _result(False, "INVALID_TRUSTED_CONTEXT")
+    if not isinstance(approvals, list) or not all(_binding(a, grant=False) for a in approvals):
+        return _result(False, "INVALID_TRUSTED_CONTEXT")
+    if not isinstance(request, dict) or not isinstance(request.get("action"), str):
+        return _result(False, "MALFORMED_REQUEST")
+    action = request["action"]
+    resource = request.get("resource")
+    if action not in ACTIONS:
+        return _result(False, "UNSUPPORTED_ACTION")
+    if not _resource(resource):
+        return _result(False, "NONCANONICAL_RESOURCE")
+    if revision_sha256 is not _SCOPE_ONLY and action not in SENSITIVE:
+        return _result(False, "UNSUPPORTED_ACTION")
+
+    def in_scope(binding: dict) -> bool:
+        return (
+            binding["principal"] == principal
+            and binding["action"] == action
+            and binding["resource"] == resource
+        )
+
+    matching = [g for g in grants if in_scope(g)]
+    if not matching:
+        return _result(False, "SCOPE_MISMATCH")
+    revoked_ids = set(revoked)
+    live_ids = {
+        g["id"] for g in matching if g["id"] not in revoked_ids and now < g["expires_at"]
+    }
+    if not live_ids:
+        return _result(False, "REVOKED_OR_EXPIRED")
+    if action not in SENSITIVE:
+        return _result(True, "ALLOW")
+
+    for approval in approvals:
+        if not in_scope(approval) or now >= approval["expires_at"]:
+            continue
+        if approval.get("revision_sha256", _SCOPE_ONLY) != revision_sha256:
+            continue
+        if revision_sha256 is _SCOPE_ONLY or approval["grant_id"] in live_ids:
+            return _result(True, "ALLOW")
+    return _result(False, "APPROVAL_REQUIRED")
 
 
-def action_only_baseline(request: Any, *, principal: str, grants: list[dict],
-                         revoked: Any, approvals: list[dict], now: int) -> bool:
+def action_only_baseline(
+    request: Any, *, principal: str, grants: list[dict], revoked: Any,
+    approvals: list[dict], now: int, revision_sha256: object = _SCOPE_ONLY,
+) -> bool:
     """Intentionally incomplete teaching baseline, NOT recommended code.
 
-    Ignores resource, expiry, revocation and approval. Included to make each
+    Ignores resource, expiry, revocation, revision and approval. Included to make
     omitted check observable, not to represent a commercial product or model.
     """
-    if not isinstance(request,dict) or not isinstance(grants,list): return False
-    return any(isinstance(g,dict) and g.get('principal')==principal
-               and g.get('action')==request.get('action') for g in grants)
+    if not isinstance(request, dict) or not isinstance(grants, list):
+        return False
+    return any(
+        isinstance(g, dict) and g.get("principal") == principal
+        and g.get("action") == request.get("action")
+        for g in grants
+    )

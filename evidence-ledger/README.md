@@ -18,24 +18,30 @@ Output review states:
 
 ## Use
 
-Requires Python 3.10 or later; standard library only.
+Use Python 3.10+ and the standard library. Run at the repository root.
 
 ```sh
-python -m unittest -v
-python ledger.py claims.json
+python -m unittest discover -s evidence-ledger -v
+python evidence-ledger/ledger.py evidence-ledger/claims.json
+python evidence-ledger/ledger.py --explain evidence-ledger/claims.json
 ```
 
-The CLI prints JSON to standard output. To retain a fresh result deliberately:
+Both ledger commands emit JSON to standard output. The default report matches [results.json](results.json). Add `--explain` to see the records behind each count, or use `review_dataset(data, explain=True)` in Python. Save any local reports outside the checkout.
 
-```sh
-python ledger.py claims.json > my-results.json
-```
+## Trace a claim
+
+1. Find `C01` in `claims`. Its `evidence_trace.supports` names `S01` and `S02`.
+2. Look up both IDs in `source_index`. A primary log and its secondary summary share the `job-log-01` origin. Two references supply one supporting origin.
+3. Keep the claim that the log records completion. Seek an independent receipt before claiming two confirmations. The tool leaves `truth_verdict` null.
+4. Compare `C02`, which has both support and contradiction, with `C03`, whose reconstruction supplies no documentary support.
+
+The trace separates `supports`, `contradicts`, `context` and `reconstructions`. It groups reconstructions separately regardless of the supplied relation. The index contains source IDs, kinds and declared origins. Reports include claim text, so treat them as carefully as the input.
 
 Malformed input produces exit status 2 without printing the supplied data. This demonstration accepts only inputs explicitly marked `synthetic: true`, with a 2 MB CLI input limit. Duplicate JSON object keys, non-finite numbers, numeric overflow and invalid Unicode scalars are rejected. The size limit bounds the actual file read. It makes no network request and performs no model inference. Inputs are local files; this CLI is not an upload service or an operating-system sandbox.
 
 ## Contents and limits
 
-`claims.json` contains **7 sources and 5 claims**, all invented for this portfolio. `results.json` is the generated checker output. The **45 unit/CLI tests** ran successfully in this revision under Python 3.13.5. Compatibility below that version follows the code's Python 3.10 syntax target; those interpreters were not executed.
+`claims.json` contains **7 sources and 5 claims**, all invented for this portfolio. See [validation](../VALIDATION.md) for tested environments and current totals. Exit `0` means the checker completed. A dataset containing conflicts can still produce that exit code.
 
 Important failure modes remain outside this checker: a fabricated but well-formed citation; an inaccurate source excerpt; false `supports` labels; wrong origin-group assignments; omitted contradictory evidence; ambiguity inside a compound claim; and a malicious actor deliberately labeling real private data synthetic. Schema acceptance does not validate those things. The synthetic flag is a declared boundary, not an enforced privacy classifier.
 
@@ -43,6 +49,6 @@ C01 deliberately contains a compound statement about completion and independent 
 
 This is a reference implementation and teaching sample, not a production security product or a benchmark of an AI model. Authorship is documented in [CONTRIBUTIONS.md](../CONTRIBUTIONS.md).
 
-## Revision note
+## Historical revision note — 09/26/2026
 
-The original 28-test suite passed before this audit. The first fourteen regression tests exposed eight failures across warning presentation and parser/error handling. Three additional tests exposed Unicode gaps in ignored metadata, nested arrays and object keys. The revised suite passes all 45 tests. The original reconstruction-with-support expectation changed deliberately to `REVIEW_REQUIRED`; reconstruction still does not count as documentary contradiction. See [validation notes](../VALIDATION.md).
+The original 28-test suite passed before the audit. The first fourteen regression tests exposed eight failures across warning presentation and parser/error handling. Three additional tests exposed Unicode gaps in ignored metadata, nested arrays and object keys. All 45 passed after the revision on Python 3.13.5. The reconstruction-with-support expectation changed deliberately to `REVIEW_REQUIRED`. Reconstruction still does not count as documentary contradiction.

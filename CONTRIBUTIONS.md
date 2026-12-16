@@ -1,5 +1,13 @@
 # Contributions and provenance
 
+## Technical maintenance — 12/16/2026
+
+Stephan Szwaj defined the public scope, research priorities, licensing boundaries and human publication decision. Under his direction, OpenAI Codex drafted the technical changes and profile copy, developed synthetic regression cases, ran local checks and prepared the documentation. The [validation record](VALIDATION.md) separates local results from hosted runs. The added examples extend the tools while preserving the original data and archived downloads.
+
+The [contributor guide](CONTRIBUTING.md) explains how to propose reproducible changes. See [the file list](LICENSING.md) before reusing material. This work supplies no evidence of funding, endorsement, independent certification or an application outcome.
+
+## Original portfolio
+
 Edition 4.2 · 09/26/2026
 
 | Contribution | Responsibility |

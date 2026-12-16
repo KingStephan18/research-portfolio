@@ -2,7 +2,7 @@
 # Permission Boundary Lab
 ## A proposed action is not permission to take it
 
-**Artifact:** executable Python decision logic, 24 synthetic scenarios, 23 unit/CLI tests and generated results. **Status:** local demonstration; no real account, repository or AI model was tested.
+The original experiment used 24 synthetic scenarios and 23 unit and CLI tests. The generated decisions concern an invented system. No real account, repository or AI model was tested. [Current validation](../VALIDATION.md)
 
 ### Question
 
@@ -24,7 +24,7 @@ The local run produced **0 false allows and 0 false denials for the guarded func
 
 ### What this demonstrates
 
-The artifact makes a security requirement executable and shows a concrete failure when checks are removed. It gives a reviewer a decision function, positive controls, negative controls, a threat model and reproduction commands—not only a statement that privacy matters.
+The decision function lets a reviewer compare positive and negative controls. The 24 scenarios isolate scope, expiry, revocation and approval. The [revision example](../permission-boundary/README.md#bind-approval-to-a-revision) asks a separate question. Can the same approval authorize changed bytes or a replacement grant? The extra regression tests cover that question without changing the original experiment's denominator.
 
 ### Remaining boundary
 

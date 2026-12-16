@@ -23,7 +23,18 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0, pinned
         with:
           python-version: '3.13'
+      - name: Reject tracked files excluded from verification
+        shell: bash
+        run: |
+          set -euo pipefail
+          excluded=$(git ls-files --cached --ignored --exclude-per-directory=.gitignore)
+          if [[ -n "$excluded" ]]; then
+            echo "::error::Tracked files match repository ignore rules. Review the index locally."
+            exit 1
+          fi
       - name: Run authored tests and integrity checks
         env:
           PYTHONDONTWRITEBYTECODE: '1'
-        run: python verify.py
+        run: python -I -B verify.py
+      - name: Check that validation left tracked files untouched
+        run: git diff --exit-code --quiet HEAD --
